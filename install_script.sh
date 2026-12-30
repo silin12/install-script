@@ -5,11 +5,11 @@ export PATH
 # 镜像来源（默认用本 fork 账号构建的镜像；写回官方：TP_IMAGE_REPO=jonssonyan）
 #   TP_IMAGE_REPO=ghcr.io/silin12 bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
 TP_IMAGE_REPO=${TP_IMAGE_REPO:-ghcr.io/silin12}
-# 镜像版本标签（默认 v1.0.4：ui / panel / core 三件套都有该 tag，菜单 8/9/10 一键升级即可全升到位）
-#   TP_IMAGE_TAG=v1.0.4 bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
+# 镜像版本标签（默认 v1.0.5：ui / panel / core 三件套都有该 tag，菜单 8/9/10 一键升级即可全升到位）
+#   TP_IMAGE_TAG=v1.0.5 bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
 # 盲选（不用记版本号，自动装 GHCR 上已发布的最高版本）：
 #   TP_IMAGE_TAG=auto bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
-TP_IMAGE_TAG=${TP_IMAGE_TAG:-v1.0.4}
+TP_IMAGE_TAG=${TP_IMAGE_TAG:-v1.0.5}
 # 前端镜像单独版本（前端功能（定时备份/恢复等）只在 v1.0.10+ 里，后端/内核仍用 TP_IMAGE_TAG）
 #   拉取失败时会自动回落到本机已存在的同 tag 镜像，再不行才退回 TP_IMAGE_TAG
 TP_UI_IMAGE_TAG=${TP_UI_IMAGE_TAG:-v1.0.10}
@@ -1514,8 +1514,8 @@ resolve_auto_image_tag() {
   [[ -z "${t}" ]] && t=$(ghcr_latest_tag trojan-panel)
   [[ -z "${t}" ]] && t=$(ghcr_latest_tag trojan-panel-ui)
   if [[ -z "${t}" ]]; then
-    echo_content red "无法从 GHCR 读取最新版本，已回退到默认标签 v1.0.4"
-    t="v1.0.4"
+    echo_content red "无法从 GHCR 读取最新版本，已回退到默认标签 v1.0.5"
+    t="v1.0.5"
   fi
   TP_IMAGE_TAG="${t}"
   export TP_IMAGE_TAG

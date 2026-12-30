@@ -4,14 +4,21 @@
 镜像与面板前端/后端/Core 均由 `ghcr.io/silin12` 构建发布。
 
 - 镜像前缀：`ghcr.io/silin12`
-- 默认镜像标签：`v1.0.4`（前端 `v1.0.10`）
+- 默认镜像标签：`v1.0.5`（前端 `v1.0.10`）
 - 一键脚本：`https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh`
 
 ---
 
-## 脚本 v1.0.5（2026-12-30）
+## v1.0.5（2026-12-30）
 
-本次只改脚本，**镜像 tag 不变**（panel/core 仍 `v1.0.4`，前端仍 `v1.0.10`），老机器用菜单 8/9/10 升级行为与之前完全一致。
+### 镜像：core / panel 发布 `v1.0.5`
+
+- `ghcr.io/silin12/trojan-panel-core:v1.0.5`、`ghcr.io/silin12/trojan-panel:v1.0.5` 已发布
+- 内容与 `v1.0.4` **完全一致**（同一 manifest digest：core `f7dd0baf…`、panel `468a4daf…`），本次没有代码变更，只是把版本号对齐，方便脚本和菜单 25 统一按 `v1.0.5` 判断
+- 前端仍为 `v1.0.10`（定时备份/恢复等功能只在 v1.0.10+ 里，保持独立版本号，避免版本倒挂）
+- 补充：仓库原 Actions 没有镜像构建流程，本次新增 `.github/workflows/main.yml`（`retag-images`）：用 `GITHUB_TOKEN` + `docker buildx imagetools create --prefer-index=false` 在服务端复制 manifest，不重新编译、几分钟完成；以后要再打版本号可直接复用手动运行
+
+### 脚本：安装 Core 时自动配置 swap（菜单 3）
 
 ### 新增：安装 Core 时自动配置 swap（菜单 3）
 
@@ -122,4 +129,5 @@ bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/
 | 版本 | 说明 |
 | --- | --- |
 | v1.0.3 | 面板三件套初始自定义构建；订阅短链与 UA 适配；到期与流量提醒 |
-| v1.0.4 | 订阅恢复旧格式；白名单状态与手动刷新；DB Guard 动态密码；菜单 25/27 改进（当前版本） |
+| v1.0.4 | 订阅恢复旧格式；白名单状态与手动刷新；DB Guard 动态密码；菜单 25/27 改进 |
+| v1.0.5 | 装 Core 自动配 swap（跨 Debian/Ubuntu 加固）；镜像 core/panel 版本号对齐（内容同 v1.0.4）（当前版本） |
