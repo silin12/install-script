@@ -29,11 +29,12 @@
 
 CPU: linux/amd64 / linux/arm/v6 / linux/arm/v7 / linux/arm64 / linux/s390x / linux/ppc64le / linux/386
 
-内存: ≥ 1G
+内存: ≥ 1G（装 Core 时脚本会自动补 1G swap，可用 `TP_SWAP_SIZE` / `TP_SWAP_DISABLE` 调整）
 
 ## 本仓库说明
 
-- 镜像与面板三件套由 `ghcr.io/silin12` 构建，默认标签 `v1.0.4`
+- 安装脚本版本：`v1.0.5`（菜单与菜单 25 都会显示）
+- 镜像与面板三件套由 `ghcr.io/silin12` 构建，默认标签 `v1.0.4`（前端 `v1.0.10`）
 - 安装脚本入口：`https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh`
 - 详细更新记录见 [CHANGELOG.md](CHANGELOG.md)
 
@@ -87,7 +88,7 @@ You can subscribe to my channel on YouTube: https://www.youtube.com/@jonssonyan
 
 ## 更新日志
 
-见 [CHANGELOG.md](CHANGELOG.md)（含 v1.0.4 安装脚本、订阅格式、白名单状态列、DB Guard 动态密码、BBRv3 等改动）
+见 [CHANGELOG.md](CHANGELOG.md)（含 v1.0.5 装 Core 自动配 swap、v1.0.4 安装脚本、订阅格式、白名单状态列、DB Guard 动态密码、BBRv3 等改动）
 
 ## 报告缺陷与问题
 

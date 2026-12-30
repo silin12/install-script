@@ -13,9 +13,16 @@ TP_IMAGE_TAG=${TP_IMAGE_TAG:-v1.0.4}
 # 前端镜像单独版本（前端功能（定时备份/恢复等）只在 v1.0.10+ 里，后端/内核仍用 TP_IMAGE_TAG）
 #   拉取失败时会自动回落到本机已存在的同 tag 镜像，再不行才退回 TP_IMAGE_TAG
 TP_UI_IMAGE_TAG=${TP_UI_IMAGE_TAG:-v1.0.10}
+# 安装脚本自身版本（与镜像 tag 解耦：v1.0.5 起，装 Core 时默认自动配 swap）
+SCRIPT_VERSION="1.0.5"
+# swap 配置（装 Core 时自动执行）：
+#   TP_SWAP_SIZE=1024   目标 swap 大小（MB），默认 1024；已有 swap 总量 >= 该值则跳过
+#   TP_SWAP_DISABLE=1   跳过 swap 配置
+TP_SWAP_SIZE=${TP_SWAP_SIZE:-1024}
+TP_SWAP_DISABLE=${TP_SWAP_DISABLE:-0}
 
 # System Required: Debian 10+/Ubuntu 18+/CentOS 7+ (auto-detected at runtime)
-# Version: images ${TP_IMAGE_REPO}:${TP_IMAGE_TAG} (panel/core), frontend ${TP_UI_IMAGE_TAG}; latest tags read live from GHCR
+# Version: install-script v${SCRIPT_VERSION}; images ${TP_IMAGE_REPO}:${TP_IMAGE_TAG} (panel/core), frontend ${TP_UI_IMAGE_TAG}; latest tags read live from GHCR
 # Description: One click Install Trojan Panel server (fork maintained by silin12)
 # Author: jonssonyan <https://jonssonyan.com>
 # Github: https://github.com/silin12/install-script
@@ -2104,6 +2111,8 @@ log_query() {
 version_query() {
   refresh_latest_versions
   local ui_tag panel_tag core_tag
+  echo_content skyBlue "Install script: v${SCRIPT_VERSION}    images: panel/core ${TP_IMAGE_TAG}, ui ${TP_UI_IMAGE_TAG}"
+  echo_content skyBlue "Memory: $(free -m | awk '/^Mem:/{print $2"MB total, "$7"MB available"}')    Swap: $(free -m | awk '/^Swap:/{print $2"MB total, "$3"MB used"}')    swappiness=$(cat /proc/sys/vm/swappiness 2>/dev/null)"
 
   ui_tag=$(installed_tag trojan-panel-ui)
   if [[ -z "${ui_tag}" ]]; then
@@ -2256,6 +2265,86 @@ install_dbguard() {
   fi
 }
 
+# ----------------------- swap (auto on core install) -----------------------
+# 小内存机器（1G 及以下）跑 core/hysteria2/xray 很容易被 OOM killer 直接杀掉，
+# 表现为“面板显示在线、客户端全断、只能重装”。装 Core 时默认补一块 swap 兜底。
+# 幂等：已有 swap 总量 >= TP_SWAP_SIZE 则跳过；可用 TP_SWAP_DISABLE=1 关闭。
+setup_swap() {
+  local want="${TP_SWAP_SIZE:-1024}" file="/swapfile"
+  local cur_mb=0 avail_mb=0 need_mb=0
+
+  if [[ "${TP_SWAP_DISABLE}" == "1" ]]; then
+    echo_content skyBlue "---> Swap setup skipped (TP_SWAP_DISABLE=1)"
+    return 0
+  fi
+  echo_content green "---> Swap setup (target: ${want}MB)"
+
+  cur_mb=$(awk '/^SwapTotal:/{printf "%d", $2/1024}' /proc/meminfo)
+  cur_mb=${cur_mb:-0}
+  if [[ ${cur_mb} -ge ${want} ]]; then
+    echo_content skyBlue "---> Swap already ${cur_mb}MB (>= ${want}MB), skip"
+    return 0
+  fi
+
+  avail_mb=$(df -Pm / 2>/dev/null | awk 'NR==2{print $4}')
+  avail_mb=${avail_mb:-0}
+  if [[ ${avail_mb} -lt $(( want * 2 )) ]]; then
+    echo_content red "---> Not enough disk space (${avail_mb}MB free on /, need $(( want * 2 ))MB), swap skipped"
+    return 0
+  fi
+
+  if [[ -f "${file}" ]] && grep -qE "^[^[:space:]]*[[:space:]]*${file}[[:space:]]" /proc/swaps 2>/dev/null; then
+    echo_content skyBlue "---> ${file} is already active"
+  else
+    if [[ -f "${file}" ]]; then
+      echo_content yellow "---> Reuse existing ${file}"
+    else
+      need_mb=$(( want - cur_mb ))
+      echo_content skyBlue "---> Creating ${need_mb}MB swapfile at ${file}"
+      # btrfs 上必须先建 nocow 空文件再写入，直接 fallocate 出来的文件无法 swapon
+      if [[ "$(stat -f -c %T / 2>/dev/null)" == "btrfs" ]]; then
+        truncate -s 0 "${file}" 2>/dev/null
+        chattr +C "${file}" >/dev/null 2>&1
+      fi
+      if ! fallocate -l "${need_mb}M" "${file}" 2>/dev/null; then
+        dd if=/dev/zero of="${file}" bs=1M count="${need_mb}" status=none 2>/dev/null ||
+          dd if=/dev/zero of="${file}" bs=1M count="${need_mb}" 2>/dev/null
+      fi
+      # 只有文件没真正写入数据（大小不符）时才放弃，避免把小文件当 swap 用
+      if [[ "$(stat -c %s "${file}" 2>/dev/null || echo 0)" -lt $(( need_mb * 1024 * 1024 / 2 )) ]]; then
+        echo_content red "---> Create swapfile failed (not enough space?), swap skipped"
+        rm -f "${file}" 2>/dev/null
+        return 0
+      fi
+    fi
+    chmod 600 "${file}" 2>/dev/null
+    mkswap "${file}" >/dev/null 2>&1
+    if ! swapon "${file}" 2>/dev/null; then
+      echo_content red "---> swapon ${file} failed (maybe unsupported in this container/VM), swap skipped"
+      rm -f "${file}" 2>/dev/null
+      return 0
+    fi
+  fi
+
+  # 开机自动挂载（去重，避免多次运行堆叠）
+  if ! grep -qE "^[^#[:space:]]*[[:space:]]*${file}[[:space:]]+none[[:space:]]+swap" /etc/fstab 2>/dev/null; then
+    echo "${file} none swap sw 0 0" >>/etc/fstab
+  fi
+
+  # 降低交换倾向：尽量用内存，实在不够才落到 swap
+  # 写 sysctl.d（Debian/Ubuntu 由 systemd-sysctl 统一加载，/etc/sysctl.conf 在新系统已废弃）
+  # 文件名用 9999- 前缀，保证排在机器上已有的 99-xxx / 999-xxx 之后，不被别的文件覆盖
+  echo 'vm.swappiness=10' >/etc/sysctl.d/9999-tp-swap.conf
+  rm -f /etc/sysctl.d/99-tp-swap.conf 2>/dev/null
+  # 旧文件里若已有该键，同步改写，避免两处取值冲突
+  if grep -qE '^[[:space:]]*vm\.swappiness' /etc/sysctl.conf 2>/dev/null; then
+    sed -i 's/^[[:space:]]*vm\.swappiness.*/vm.swappiness=10/' /etc/sysctl.conf
+  fi
+  sysctl -p /etc/sysctl.d/9999-tp-swap.conf >/dev/null 2>&1 ||
+    sysctl -w vm.swappiness=10 >/dev/null 2>&1
+  echo_content skyBlue "---> Swap ready: $(free -m | awk '/^Swap:/{print $2"MB total, "$3"MB used"}'), swappiness=$(cat /proc/sys/vm/swappiness 2>/dev/null)"
+}
+
 # Network acceleration: install BBRv3 (XanMod kernel)
 install_bbr() {
   echo_content green "---> Network acceleration: BBRv3 (XanMod kernel)"
@@ -2340,6 +2429,7 @@ main() {
   core_tag=$(installed_tag trojan-panel-core)
   echo_content red "\n=============================================================="
   echo_content skyBlue "System Required: Debian 10+/Ubuntu 18+/CentOS 7+    Current: ${os_now}"
+  echo_content skyBlue "Script: v${SCRIPT_VERSION}    Swap target: ${TP_SWAP_SIZE}MB (auto on core install)"
   echo_content skyBlue "Version: ui ${ui_tag:-none} | panel ${panel_tag:-none} | core ${core_tag:-none}    Latest: ui ${trojan_panel_ui_latest_version} | panel ${trojan_panel_latest_version} | core ${trojan_panel_core_latest_version}"
   echo_content skyBlue "Description: One click Install Trojan Panel server (fork maintained by silin12)"
   echo_content skyBlue "Author: jonssonyan <https://jonssonyan.com>"
@@ -2400,6 +2490,7 @@ main() {
     install_reverse_proxy
     install_cert
     install_trojan_panel_core
+    setup_swap
     install_bbr
     ;;
   4)

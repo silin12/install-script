@@ -4,8 +4,39 @@
 镜像与面板前端/后端/Core 均由 `ghcr.io/silin12` 构建发布。
 
 - 镜像前缀：`ghcr.io/silin12`
-- 默认镜像标签：`v1.0.4`
+- 默认镜像标签：`v1.0.4`（前端 `v1.0.10`）
 - 一键脚本：`https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh`
+
+---
+
+## 脚本 v1.0.5（2026-12-30）
+
+本次只改脚本，**镜像 tag 不变**（panel/core 仍 `v1.0.4`，前端仍 `v1.0.10`），老机器用菜单 8/9/10 升级行为与之前完全一致。
+
+### 新增：安装 Core 时自动配置 swap（菜单 3）
+
+1G 及以下内存的节点上，core 里的 hysteria2 / xray 峰值内存容易被 OOM killer 直接杀掉，
+表现就是“面板里看着在线、客户端全断、重装脚本又好了”。现在菜单 3 装完 Core 会自动补一块 swap 兜底：
+
+- 目标大小 1GB（`/swapfile`），已有 swap 总量已达标则直接跳过，可重复执行（幂等）
+- 磁盘不足（`/` 空闲 < 2GB）时只告警、不落盘，不影响 Core 安装
+- 自动写 `/etc/fstab`（去重）实现开机挂载，`vm.swappiness=10`（尽量用内存、真不够才落 swap）
+- 跨发行版处理：用 `/proc/swaps` 判断是否已启用（不依赖 `swapon --show` 的 util-linux 版本）；`fallocate` 失败自动退 `dd`；根分区是 btrfs 时先建 nocow 空文件；swappiness 写 `/etc/sysctl.d/9999-tp-swap.conf` 并压过机器上已有的 `99-*` / `999-*` 同名键；`swapon` 被虚拟化平台禁用时告警并清理，不中断安装
+- 已实测：Debian 12（util-linux 2.38.1）、Debian 13（2.41.5）、Ubuntu 24.04（2.39.3）——创建、幂等复跑、`swapon -a` 回挂、`sysctl --system` 后 swappiness 仍为 10 全部通过
+- 可用环境变量覆盖：`TP_SWAP_SIZE=2048`（MB）改大小，`TP_SWAP_DISABLE=1` 关闭
+
+```bash
+# 默认 1G swap
+bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
+# 2G swap / 或关掉
+TP_SWAP_SIZE=2048 bash <(curl -fsSL ...)
+TP_SWAP_DISABLE=1 bash <(curl -fsSL ...)
+```
+
+### 其他
+
+- 主菜单与菜单 25 都会显示脚本版本 `Script: v1.0.5`、当前 swap 总量与 swappiness，排查时一眼能看到内存/swap 现状
+- 装 Core 已经在的机器再跑一次菜单 3，也会补做 swap（不用重装 Core）
 
 ---
 
