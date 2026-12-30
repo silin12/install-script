@@ -1,0 +1,45 @@
+name: retag-images
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: source tag to copy from
+        required: true
+        default: v1.0.4
+      target_tag:
+        description: new tag to create
+        required: true
+        default: v1.0.5
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  retag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Copy manifest for core and panel
+        run: |
+          set -e
+          SRC="${{ inputs.source_tag }}"
+          DST="${{ inputs.target_tag }}"
+          for REPO in trojan-panel-core trojan-panel; do
+            echo "=== ${REPO}: ${SRC} -> ${DST}"
+            docker buildx imagetools create \
+              -t "ghcr.io/silin12/${REPO}:${DST}" \
+              "ghcr.io/silin12/${REPO}:${SRC}"
+          done
+
+      - name: Verify new tags
+        run: |
+          set -e
+          DST="${{ inputs.target_tag }}"
+          for REPO in trojan-panel-core trojan-panel; do
+            echo "=== ${REPO}:${DST}"
+            docker buildx imagetools inspect "ghcr.io/silin12/${REPO}:${DST}" | head -20
+          done
