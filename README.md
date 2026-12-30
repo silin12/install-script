@@ -33,11 +33,11 @@ OS: CentOS 7+ / Ubuntu 18+ / Debian 10+
 
 CPU: linux/amd64 / linux/arm/v6 / linux/arm/v7 / linux/arm64 / linux/s390x / linux/ppc64le / linux/386
 
-Memory: ≥ 1G
+Memory: ≥ 1G (the install script auto-adds a 1G swap file)
 
 ## About this fork
 
-- Images and the three panel services are built under `ghcr.io/silin12`, default tag `v1.0.4`
+- Images and the three panel services are built under `ghcr.io/silin12`, default tag `v1.0.5` (UI `v1.0.10`)
 - Install entry: `https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh`
 - Full change log: [CHANGELOG.md](CHANGELOG.md)
 
@@ -49,7 +49,7 @@ Memory: ≥ 1G
     TP_IMAGE_TAG=auto bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
     ```
 
-- Default (ghcr.io/silin12 + v1.0.4)
+- Default (ghcr.io/silin12 + v1.0.5)
 
     ```shell
     bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
@@ -58,7 +58,7 @@ Memory: ≥ 1G
 - With explicit image repo and tag
 
     ```shell
-    TP_IMAGE_REPO=ghcr.io/silin12 TP_IMAGE_TAG=v1.0.4 \
+    TP_IMAGE_REPO=ghcr.io/silin12 TP_IMAGE_TAG=v1.0.5 \
     bash <(curl -fsSL https://raw.githubusercontent.com/silin12/install-script/main/install_script.sh)
     ```
 
@@ -91,7 +91,7 @@ Visit [https://trojanpanel.github.io](https://trojanpanel.github.io) to view the
 
 ## Change Log
 
-See [CHANGELOG.md](CHANGELOG.md) — covers the v1.0.4 install script, legacy subscribe links, the whitelist status column, DB Guard dynamic password, BBRv3 and more.
+See [CHANGELOG.md](CHANGELOG.md) — covers the v1.0.5 images and script (auto swap on Core install), legacy subscribe links, the whitelist status column, DB Guard dynamic password, BBRv3 and more.
 
 ## Bugs & Issues
 
