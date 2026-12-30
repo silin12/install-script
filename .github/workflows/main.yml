@@ -31,6 +31,7 @@ jobs:
           for REPO in trojan-panel-core trojan-panel; do
             echo "=== ${REPO}: ${SRC} -> ${DST}"
             docker buildx imagetools create \
+              --prefer-index=false \
               -t "ghcr.io/silin12/${REPO}:${DST}" \
               "ghcr.io/silin12/${REPO}:${SRC}"
           done
